@@ -2,11 +2,12 @@
 
 One prop, taken to the frame.
 
-A process site for the animatronic host of the Fallout Ride pre-show: a 45.94 second
-performance, 52 keyframes, 16 synthesised voice cues and 14 servo channels, written and
-performed by a working robot.
+A process site for the animatronic host of **Sector 33: Welcome to Haven**: a 45.94 second
+performance, 52 keyframes, 16 synthesised voice cues and 14 servo channels, running on a
+working robot built for the project.
 
-Built for **Intro to Themed Entertainment**, Purdue, Fall 2026.
+Intro to Themed Entertainment, Purdue, Fall 2026. IP adjacent: Fallout is the inspiration,
+not the licence.
 
 ## What is in here
 
@@ -16,9 +17,11 @@ Built for **Intro to Themed Entertainment**, Purdue, Fall 2026.
 | `assets/css/site.css` | Styling, no framework |
 | `assets/js/site.js` | Cue sheet and dope sheet generated from the real animation file |
 | `assets/data/survival-link-performance.json` | The animation the robot actually plays |
-| `assets/data/performance-stats.json` | Derived timeline: per frame start times, per channel keyframes, cue list |
-| `assets/img/` | Renders, layout, environment art, face screen |
-| `assets/video/` | The captured performance (proxy) |
+| `assets/data/performance-stats.json` | Derived timeline: absolute frame starts, per channel keyframes, cue list |
+| `assets/video/mr-tomorrow-performance.mp4` | 30 s on-phone capture, performance time 3.4 s to 33.3 s |
+| `assets/video/cue-track.m4a` | All 16 cues assembled on the 46.40 s timeline |
+| `assets/img/` | Unreal Engine renders, HUD artwork, face screen, layout |
+| `assets/img/cad/` | Six Fusion 360 orthographic renders, cropped to the model |
 
 ## Preview locally
 
@@ -27,12 +30,11 @@ python3 -m http.server 8099
 # open http://127.0.0.1:8099
 ```
 
-The site is plain static files. No build step, no dependencies, no framework. Drop the
-folder on any static host and it works.
+Plain static files. No build step, no dependencies, no framework.
 
 ## The performance file
 
-The animation is a data file, not a recorded clip. Each frame is:
+The animation is data, not a recorded clip. Each frame is:
 
 ```json
 {
@@ -44,19 +46,19 @@ The animation is a data file, not a recorded clip. Each frame is:
 ```
 
 `duration` is the travel time into that frame, `servos` is a subset (unnamed channels hold),
-`start` is optional absolute time, and the cue track carries its own start times and audio
-files. Playback interpolates every move with a trapezoidal sweep: accelerate over the first
-quarter, cruise, decelerate over the last quarter.
+`start` is absolute time on the timeline, and the cue track carries its own start times and
+audio files. Playback interpolates each move with a trapezoidal sweep: accelerate over the
+first quarter, cruise, decelerate over the last.
 
-## Still to add
+## Asset provenance
 
-- The 45.94 s capture from the robot, compressed to H.264 for the web (`assets/video/mr-tomorrow-performance.mp4`)
-- Fusion 360 renders: front, three quarter, exploded arm assembly (`assets/img/cad/`)
-- Priced parts list and totals (the budget table is structured, prices pending)
-- Process journal screenshots and timelapse frames (`assets/img/journal/`)
+- In engine stills captured from the Haven project (UE 5.9) with a scripted scene capture at
+  named and placed cameras, 1800 px wide.
+- Voice cue audio is the robot's own playback cache, re-assembled at the cue start times.
+- The phone capture is trimmed to the web at 720 x 960, H.264, loudness normalised.
 
 ## Credits
 
 Concept, script, animation and build: Samuel Seide.
-Ride concept: Fallout Ride team, Intro to Themed Entertainment, Fall 2026.
-Source IP: Fallout, Bethesda Softworks. Student concept work, not for commercial use.
+Ride concept: Sector 33 team, Intro to Themed Entertainment, Fall 2026.
+IP: Fallout (Bethesda Softworks) as inspiration only. Student concept work, not for commercial use.

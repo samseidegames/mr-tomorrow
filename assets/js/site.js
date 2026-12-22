@@ -18,6 +18,11 @@ const CHANNELS = {
   13: "R forearm roll"
 };
 
+/* The phone capture starts 3.35 s into the performance (measured by matching the
+   cue audio against the recording), so video_t = cue_t - VIDEO_OFFSET. */
+const VIDEO_OFFSET = 3.35;
+const VIDEO_LEN = 30.01;
+
 const $ = (s, r = document) => r.querySelector(s);
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 
@@ -30,25 +35,39 @@ fetch("assets/data/performance-stats.json")
 function render(data) {
   const total = data.total;
   const video = $("#perf");
+  const audio = $("#cueAudio");
   const cueList = $("#cueList");
+  const note = $("#videoNote");
   const marks = [];
 
-  // cue sheet
-  data.audio.forEach((cue, i) => {
+  data.audio.forEach((cue) => {
     const li = document.createElement("li");
     li.className = "cue";
     li.dataset.t = cue.start;
     const text = cue.text.replace(/\[([^\]]+)\]/g, '<span class="stag">[$1]</span>');
+    const inVideo = cue.start - VIDEO_OFFSET >= 0 && cue.start - VIDEO_OFFSET < VIDEO_LEN;
     li.innerHTML = `<span class="cue-t">${fmt(cue.start)}</span>
       <span class="cue-x">${text}</span>
-      <span class="cue-d">${cue.duration.toFixed(2)}s</span>`;
-    li.addEventListener("click", () => seek(video, cue.start, li));
+      <span class="cue-d">${inVideo ? "clip" : "audio"}</span>`;
+    li.addEventListener("click", () => seek(cue, li));
     cueList.appendChild(li);
     marks.push(cue.start);
   });
 
-  // dope sheet lanes
-  const sheet = $("#dopesheet");
+  function seek(cue, li) {
+    if (audio) {
+      audio.currentTime = cue.start;
+      audio.play().catch(() => {});
+    }
+    const vt = cue.start - VIDEO_OFFSET;
+    if (video && vt >= 0 && vt < VIDEO_LEN) {
+      video.currentTime = vt;
+      video.play().catch(() => {});
+    }
+    [...cueList.children].forEach((el) => el.classList.remove("active"));
+    if (li) li.classList.add("active");
+  }
+
   Object.keys(CHANNELS).forEach((ch) => {
     const blocks = data.lanes[ch] || [];
     if (!blocks.length) return;
@@ -64,10 +83,9 @@ function render(data) {
       })
       .join("");
     lane.innerHTML = `<span class="lane-l">${CHANNELS[ch]}</span><span class="lane-track">${track}</span>`;
-    sheet.appendChild(lane);
+    $("#dopesheet").appendChild(lane);
   });
 
-  // time axis with cue ticks
   const axis = document.createElement("div");
   axis.className = "axis";
   const ticks = [];
@@ -78,33 +96,30 @@ function render(data) {
     .map((t) => `<i class="cue-mark" style="left:${(t / total) * 100}%"></i>`)
     .join("");
   axis.innerHTML = `<span></span><span class="axis-track">${ticks.join("")}${cueTicks}</span>`;
-  sheet.appendChild(axis);
+  $("#dopesheet").appendChild(axis);
 
   $("#dopeSpan").textContent = `${data.frames.length} keyframes · ${total.toFixed(2)}s · 14 channels`;
 
-  // live highlight while the video plays
-  if (video) {
-    video.addEventListener("timeupdate", () => {
-      const t = video.currentTime;
-      let active = -1;
-      data.audio.forEach((c, i) => {
-        if (t >= c.start && t < c.start + c.duration) active = i;
-      });
-      [...cueList.children].forEach((el, i) => el.classList.toggle("active", i === active));
+  const highlight = (t) => {
+    let active = -1;
+    data.audio.forEach((c, i) => {
+      if (t >= c.start && t < c.start + c.duration) active = i;
+    });
+    [...cueList.children].forEach((el, i) => el.classList.toggle("active", i === active));
+  };
+  if (audio) audio.addEventListener("timeupdate", () => highlight(audio.currentTime));
+  if (video) video.addEventListener("timeupdate", () => highlight(video.currentTime + VIDEO_OFFSET));
+
+  if (note && video) {
+    video.addEventListener("loadedmetadata", () => {
+      note.textContent = `On-phone capture, ${video.duration.toFixed(1)} s: performance time 3.4 s to 33.3 s of 45.94 s.`;
+      note.classList.add("ok");
+    });
+    video.addEventListener("error", () => {
+      note.textContent = "Capture failed to load.";
+      note.classList.remove("ok");
     });
   }
-}
-
-function seek(video, t, el) {
-  if (!video) return;
-  const note = $("#videoNote");
-  if (!video.currentSrc || video.error || video.readyState === 0) {
-    if (note) note.textContent = "Footage not loaded yet. Press play once the capture is dropped into assets/video/.";
-    return;
-  }
-  video.currentTime = t;
-  video.play().catch(() => {});
-  video.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 /* ── gantt ─────────────────────────────────────────────── */
@@ -171,7 +186,7 @@ const GATES = [
 /* ── reveal on scroll ──────────────────────────────────── */
 (function reveal() {
   const targets = document.querySelectorAll(
-    ".section .col, .figure, .led, .step, .spec-row, .quote-band, .table-wrap, .gantt, .video-shell"
+    ".section .col, .figure, .led, .step, .spec-row, .quote-band, .table-wrap, .gantt, .perf-media, .audio-block, .note-line, .build-facts"
   );
   targets.forEach((t) => t.classList.add("reveal"));
   const io = new IntersectionObserver(
@@ -206,18 +221,3 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") document.querySelector(".lb")?.remove();
 });
-
-/* ── video availability note ───────────────────────────── */
-(function videoNote() {
-  const v = $("#perf");
-  const note = $("#videoNote");
-  if (!v || !note) return;
-  v.addEventListener("loadedmetadata", () => {
-    note.textContent = `Live capture · ${v.videoWidth} x ${v.videoHeight} · ${v.duration.toFixed(2)}s`;
-    note.classList.add("ok");
-  });
-  v.addEventListener("error", () => {
-    note.textContent = "Proxy footage pending: the 46 second capture from the robot is being compressed for the web.";
-    note.classList.remove("ok");
-  });
-})();
